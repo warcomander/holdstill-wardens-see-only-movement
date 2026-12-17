@@ -7,6 +7,8 @@ import { suspicionRate, playerInCone, motionLabel } from "./wardens-see-only-mov
 import { sweepForecast, grabOrWrapOffer, ghostGrade } from "./sweep-forecast-and-grab-or-wrap.js";
 import { drawMarketFloor, drawStall, drawProps, drawFigure, drawCone, roundRect }
   from "./market-props-and-big-characters.js";
+import { lightExposure, floorNoise, alertState, drawLightAndFloors }
+  from "./light-shadow-and-noisy-floors.js";
 
 const W = 1280, H = 720;
 const FIELD = { x: 12, y: 76, w: 856, h: 632 };
@@ -127,8 +129,10 @@ function turnToward(a, b, maxStep) {
 
 function updateDetection(dt) {
   let worst = 0; player.frozenInCone = false;
+  const exposure = lightExposure(player).mult * floorNoise(player).mult;
   for (const g of guards) {
-    const rate = suspicionRate(g, player, layout.stalls, S.smoke);
+    let rate = suspicionRate(g, player, layout.stalls, S.smoke);
+    if (rate > 0) rate *= exposure; // shade hides, sun and crockery betray
     g.suspicion = clamp(g.suspicion + rate * dt, 0, 100);
     worst = Math.max(worst, g.suspicion);
     if (playerInCone(g, player, layout.stalls).seen && player.speed < 4) player.frozenInCone = true;
@@ -208,6 +212,7 @@ function draw() {
   ctx.fillStyle = "#17324a"; ctx.fillRect(0, 0, W, H);
   drawHeader();
   drawMarketFloor(ctx, layout.district, FIELD);
+  drawLightAndFloors(ctx);
   for (const g of guards) drawCone(ctx, g, g.suspicion > 45);
   if (S.smoke > 0) drawSmoke();
   drawExit();
@@ -232,7 +237,7 @@ function drawHeader() {
   ctx.fillStyle = "#f7dc6f"; ctx.font = "bold 34px system-ui";
   ctx.fillText("HOLDSTILL", 16, 38);
   ctx.fillStyle = "#fdfefe"; ctx.font = "bold 15px system-ui";
-  ctx.fillText("wardens see only movement · freeze in the cone", 16, 60);
+  ctx.fillText(`wardens see only movement · you are ${lightExposure(player).label} on ${floorNoise(player).label}`, 16, 60);
   ctx.font = "bold 24px system-ui";
   ctx.fillText(`HEIST ${S.heist + 1}/30 · ${layout.district.name}`, 430, 34);
   ctx.font = "bold 15px system-ui"; ctx.fillStyle = "#aed6f1";
